@@ -7,28 +7,47 @@ import { pdf } from 'pdf-to-img'
 
 import { getJob, createJob, removeJob } from '@/lib/job'
 import { resourceDir } from '@/lib/helper/pages'
+import { badRequest, isAuthenticated, isSafeCode, isSafeNumber, isWithinDir, unauthorized } from '@/lib/helper/guard'
 
-export const GET: APIRoute = async ({ request, url }) => {
-  const { searchParams } = url
-  const jobId = searchParams.get('id') ?? ''
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024
+const MAX_PAGES = 500
+
+export const GET: APIRoute = async (context) => {
+  if (!isAuthenticated(context)) return unauthorized()
+
+  const { request, url } = context
+  const jobId = url.searchParams.get('id') ?? ''
 
   const job = getJob(jobId)
 
   if (!job) return new Response('no such job', { status: 404 })
 
+  let closed = false
+
   const stream = new ReadableStream({
     async start(controller) {
+      const close = () => {
+        if (closed) return
+        closed = true
+        try {
+          controller.close()
+        } catch {
+          /* already closed */
+        }
+      }
+
       const send = (event: string, data: Object) => {
+        if (closed) return
         controller.enqueue(`data: ${JSON.stringify({ event, ...data })}\n\n`)
       }
       const onProgress = (data: Object) => send('progress', data)
       const onDone = (data: Object) => {
         send('done', data)
-        controller.close()
+        close()
       }
       const onError = (data: Object) => {
         send('error', data)
-        controller.close()
+        close()
       }
 
       job.on('progress', onProgress)
@@ -38,7 +57,9 @@ export const GET: APIRoute = async ({ request, url }) => {
       // Clean up on disconnect
       request.signal.addEventListener('abort', () => {
         job.off('progress', onProgress)
-        controller.close()
+        job.off('done', onDone)
+        job.off('error', onError)
+        close()
       })
     },
   })
@@ -52,19 +73,48 @@ export const GET: APIRoute = async ({ request, url }) => {
   })
 }
 
-export const POST: APIRoute = async ({ request }) => {
-  const data = await request.formData()
+export const POST: APIRoute = async (context) => {
+  if (!isAuthenticated(context)) return unauthorized()
 
-  const repTitle = `${data.get('title')}`.trim()
-  const repCode = `${data.get('code')}`.trim().toLowerCase()
-  const repNum = `${data.get('number')}`.padStart(3, '0')
+  let data: FormData
+  try {
+    data = await context.request.formData()
+  } catch {
+    return badRequest('Invalid form data')
+  }
 
-  const uploadDir = path.join(resourceDir, 'reports', repCode, repNum)
-  await mkdir(uploadDir, { recursive: true })
+  const repTitle = `${data.get('title') ?? ''}`.trim().slice(0, 200)
+  const repCode = `${data.get('code') ?? ''}`.trim().toLowerCase()
+  const repNumber = `${data.get('number') ?? ''}`.trim()
 
-  const repFile = data.get('report') as File
-  const pdfPath = path.join(uploadDir, repFile.name)
+  if (!repTitle) return badRequest('Missing report title')
+  if (!isSafeCode(repCode)) return badRequest('Invalid report code')
+  if (!isSafeNumber(repNumber)) return badRequest('Invalid report number')
+
+  const repFile = data.get('report')
+  if (!(repFile instanceof File)) return badRequest('Missing report file')
+  if (repFile.size === 0) return badRequest('Report file is empty')
+  if (repFile.size > MAX_UPLOAD_BYTES) return badRequest('Report file is too large')
+
+  const originalName = path.basename(repFile.name)
+  if (!originalName.toLowerCase().endsWith('.pdf')) return badRequest('Only PDF files are allowed')
+
   const pdfBuffer = Buffer.from(await repFile.arrayBuffer())
+  if (!/^\s*%PDF-/.test(pdfBuffer.subarray(0, 8).toString('latin1'))) {
+    return badRequest('File is not a valid PDF')
+  }
+
+  const fileName = originalName.replace(/[^A-Za-z0-9._-]/g, '_')
+  const repNum = repNumber.padStart(3, '0')
+  const reportsDir = path.resolve(resourceDir, 'reports')
+  const uploadDir = path.resolve(reportsDir, repCode, repNum)
+  const pdfPath = path.resolve(uploadDir, fileName)
+
+  if (!isWithinDir(reportsDir, uploadDir) || !isWithinDir(uploadDir, pdfPath)) {
+    return badRequest('Invalid report path')
+  }
+
+  await mkdir(uploadDir, { recursive: true })
 
   const jobId = `${repCode}${repNum}`
   const job = createJob(jobId)
@@ -79,43 +129,37 @@ export const POST: APIRoute = async ({ request }) => {
         code: repCode,
         num: repNum,
       }
-      await writeFile(`${resourceDir}/reports/draft.json`, JSON.stringify(reportConf))
-    } catch (err) {
-      console.error('Error saving a copy of the pdf:', err)
-      job.emit('error', { err })
-      removeJob(jobId)
-      return new Response(JSON.stringify({ err }), {
-        status: 500,
-      })
-    }
-    const pdfDoc = await pdf(pdfPath, { scale: 2 })
-    job.emit('progress', { total: pdfDoc.length, status: 'converting' })
+      await writeFile(path.resolve(reportsDir, 'draft.json'), JSON.stringify(reportConf))
 
-    const imgDir = path.join(uploadDir, 'img')
-    await rm(imgDir, { recursive: true, force: true })
-    await mkdir(imgDir, { recursive: true })
+      const pdfDoc = await pdf(pdfPath, { scale: 2 })
 
-    let i = 0
-    for await (const img of pdfDoc) {
-      const iStr = `${i}`.padStart(3, '0')
-      const rdmStr = Math.random().toString(20).slice(2, 11)
-      const imgName = `${iStr}-output-${rdmStr}.png`
+      if (pdfDoc.length > MAX_PAGES) {
+        throw new Error(`Report exceeds the ${MAX_PAGES} page limit`)
+      }
 
-      try {
+      job.emit('progress', { total: pdfDoc.length, status: 'converting' })
+
+      const imgDir = path.resolve(uploadDir, 'img')
+      await rm(imgDir, { recursive: true, force: true })
+      await mkdir(imgDir, { recursive: true })
+
+      let i = 0
+      for await (const img of pdfDoc) {
+        const iStr = `${i}`.padStart(3, '0')
+        const rdmStr = Math.random().toString(20).slice(2, 11)
+        const imgName = `${iStr}-output-${rdmStr}.png`
+
         await writeFile(path.join(imgDir, imgName), img)
         job.emit('progress', { page: i + 1, total: pdfDoc.length, status: 'converted' })
-      } catch (err) {
-        console.error('Error processing the image:', err)
-        job.emit('error', { err })
-        removeJob(jobId)
-        return new Response(JSON.stringify({ err }), {
-          status: 500,
-        })
+        i++
       }
-      i++
+      job.emit('done', {})
+    } catch (err) {
+      console.error('Error processing report upload:', err)
+      job.emit('error', { error: err instanceof Error ? err.message : String(err) })
+    } finally {
+      removeJob(jobId)
     }
-    job.emit('done', {})
-    removeJob(jobId)
   })()
 
   return new Response(JSON.stringify({ jobId }), {

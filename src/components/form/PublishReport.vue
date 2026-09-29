@@ -31,6 +31,11 @@
 
     isPending.value = false
 
+    if (!res.ok) {
+      console.error(data.error ?? data)
+      return
+    }
+
     if (data === 'success') location.href = '/reports/published'
   }
 </script>

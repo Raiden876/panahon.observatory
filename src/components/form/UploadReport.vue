@@ -92,6 +92,12 @@
     const res = await fetch('/api/reports/upload', { method: 'POST', body: formData })
     const data = await res.json()
 
+    if (!res.ok) {
+      isPending.value = false
+      console.error(data.error ?? data)
+      return
+    }
+
     const events = new EventSource('/api/reports/upload?id=' + data.jobId)
 
     events.onmessage = (e) => {
