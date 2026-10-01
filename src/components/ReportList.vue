@@ -38,7 +38,7 @@
   import { useInfiniteQuery } from '@tanstack/vue-query'
   import { useScroll } from '@vueuse/core'
   import axios from 'axios'
-  import { computed, ref, watch, useTemplateRef } from 'vue'
+  import { computed, ref, watch, nextTick, useTemplateRef } from 'vue'
 
   import { useSession } from '@/lib/auth-client'
 
@@ -53,21 +53,20 @@
   const featuredImgPos = ref('landscape')
 
   const reportCount = computed(() => reports.value?.length ?? 0)
-  const hasScroll = computed(() => bodyEl.value?.clientHeight < bodyEl.value?.scrollHeight)
 
-  const cursor = ref(0)
+  const PAGE_SIZE = 5
+
   const fetchReports = async ({ pageParam = 0 }) => {
-    const url = `/api/reports?take=5&skip=${pageParam}`
+    const url = `/api/reports?take=${PAGE_SIZE}&skip=${pageParam}`
     const { data } = await axios.get(url)
-    cursor.value += data.length
     return Report.array().parse(data)
   }
 
-  const { data, fetchNextPage } = useInfiniteQuery({
+  const { data, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
     queryKey: ['reports'],
     queryFn: fetchReports,
     initialPageParam: 0,
-    getNextPageParam: () => cursor.value,
+    getNextPageParam: (lastPage, allPages) => (lastPage.length < PAGE_SIZE ? undefined : allPages.flat(1).length),
   })
 
   const reports = computed(() => {
@@ -75,24 +74,43 @@
   })
 
   const handleImgLoad = (ev: Event, idx: number) => {
-    if (reportCount.value - 1 === idx) {
-      if (!hasScroll.value) {
-        fetchNextPage()
-      }
-    }
     if (idx == 0) {
       const featImg = ev.target as HTMLImageElement
       if (featImg.height > featImg.width) featuredImgPos.value = 'portrait'
     }
+    loadMoreIfNeeded()
   }
 
   const handleFABClick = () => {
     location.href = '/reports/upload'
   }
 
-  watch(arrivedState, ({ bottom }) => {
-    if (bottom) {
+  watch(
+    arrivedState,
+    ({ bottom, y }) => {
+      // only load when there is actually room to scroll, otherwise
+      // loading a page that still doesn't fill the viewport would loop forever
+      if (bottom && y > 0) {
+        fetchNextPage()
+      }
+    },
+    { immediate: true },
+  )
+
+  const loadMoreIfNeeded = () => {
+    if (!hasNextPage.value || isFetchingNextPage.value) return
+    const el = bodyEl.value
+    if (el && el.scrollHeight <= el.clientHeight) {
       fetchNextPage()
     }
-  })
+  }
+
+  watch(
+    () => reports.value?.length,
+    async () => {
+      await nextTick()
+      loadMoreIfNeeded()
+    },
+    { immediate: true },
+  )
 </script>

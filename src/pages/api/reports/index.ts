@@ -5,8 +5,8 @@ import { prisma } from '@/db'
 export const GET: APIRoute = async ({ request, url }) => {
   try {
     const { searchParams } = url
-    const take = searchParams.has('take') ? +searchParams.get('take') : 5
-    const skip = searchParams.has('skip') ? +searchParams.get('skip') : 0
+    const take = Math.min(Math.max(Number(searchParams.get('take')) || 5, 1), 50)
+    const skip = Math.max(Number(searchParams.get('skip')) || 0, 0)
 
     const reportNames = await prisma.report.groupBy({
       by: ['name'],
@@ -22,40 +22,44 @@ export const GET: APIRoute = async ({ request, url }) => {
       },
     })
 
-    const reports = await Promise.all(
-      reportNames.map(async (r) => {
-        const { id, title, name, number, files } = await prisma.report.findFirst({
-          where: {
-            name: r.name,
-            number: r._max.number,
-            show: true,
-          },
-          select: {
-            id: true,
-            title: true,
-            name: true,
-            number: true,
-            files: {
-              select: {
-                fileName: true,
-              },
-              orderBy: {
-                order: 'asc',
-              },
-              take: 1,
+    const reports = (
+      await Promise.all(
+        reportNames.map(async (r) => {
+          const report = await prisma.report.findFirst({
+            where: {
+              name: r.name,
+              number: r._max.number ?? undefined,
+              show: true,
             },
-          },
-        })
+            select: {
+              id: true,
+              title: true,
+              name: true,
+              number: true,
+              files: {
+                select: {
+                  fileName: true,
+                },
+                orderBy: {
+                  order: 'asc',
+                },
+                take: 1,
+              },
+            },
+          })
 
-        return {
-          id,
-          title,
-          name,
-          number,
-          coverImg: files[0].fileName,
-        }
-      }),
-    )
+          if (!report?.files?.[0]) return null
+
+          return {
+            id: report.id,
+            title: report.title,
+            name: report.name,
+            number: report.number,
+            coverImg: report.files[0].fileName,
+          }
+        }),
+      )
+    ).filter((r) => r !== null)
 
     return new Response(JSON.stringify(reports), {
       status: 200,
