@@ -15,6 +15,9 @@ export const GET: APIRoute = async ({ request, url }) => {
       _max: {
         number: true,
       },
+      _count: {
+        _all: true,
+      },
       orderBy: {
         _max: {
           createdAt: 'desc',
@@ -56,6 +59,7 @@ export const GET: APIRoute = async ({ request, url }) => {
             name: report.name,
             number: report.number,
             coverImg: report.files[0].fileName,
+            reportCount: r._count._all,
           }
         }),
       )

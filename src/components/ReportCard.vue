@@ -1,5 +1,5 @@
 <template>
-  <a :href="`/reports/${data.id}`" class="group">
+  <a :href="`/reports/c/${encodeURIComponent(data.name)}`" class="group">
     <img
       :src="`${resourcePath}/reports/${data.coverImg}`"
       alt="image"
@@ -10,6 +10,12 @@
     <p class="absolute bottom-0 p-2 w-full text-gray-700 text-sm rounded-b-lg backdrop-blur-lg backdrop-opacity-75">
       {{ data.title }}
     </p>
+    <span
+      v-if="data.reportCount && data.reportCount > 1"
+      class="absolute top-0 right-0 m-1 px-2 py-0.5 text-xs font-semibold rounded-full bg-black/60 text-white"
+    >
+      {{ data.reportCount }}
+    </span>
   </a>
 </template>
 

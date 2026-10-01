@@ -1,0 +1,11 @@
+---
+import DefaultLayout from '@/layouts/Default.astro'
+
+import ReportGroup from '@/components/ReportGroup.vue'
+
+const { code } = Astro.params
+---
+
+<DefaultLayout>
+  <ReportGroup code={code ?? ''} class="p-2 md:p-4" client:load />
+</DefaultLayout>
