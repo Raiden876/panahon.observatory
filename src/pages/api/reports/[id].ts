@@ -28,6 +28,9 @@ export const GET: APIRoute = async (context) => {
 
     let files: string[] | undefined
     let staticFiles: string[] | undefined
+    let code: string | undefined
+    let number: number | undefined
+    let reportCount: number | undefined
 
     if (id !== 'draft') {
       const res = await prisma.report.findUnique({
@@ -36,6 +39,8 @@ export const GET: APIRoute = async (context) => {
         },
         select: {
           title: true,
+          name: true,
+          number: true,
           files: {
             select: {
               fileName: true,
@@ -58,6 +63,14 @@ export const GET: APIRoute = async (context) => {
 
       files = res?.files?.map((f) => `${resourcePath}/reports/${f.fileName}`)
       staticFiles = res?.staticFiles?.map((f) => `${resourcePath}/reports/${f.reportStaticItem.fileName}`)
+
+      if (res) {
+        code = res.name
+        number = res.number
+        reportCount = await prisma.report.count({
+          where: { name: res.name, show: true },
+        })
+      }
     } else {
       if (!isAuthenticated(context)) return unauthorized()
 
@@ -85,9 +98,12 @@ export const GET: APIRoute = async (context) => {
       staticFiles = await readdir(sImgDir).then((d) =>
         d.filter((f) => f.endsWith('.jpg') || f.endsWith('.png')).map((f) => `${resourcePath}/${sImgSrc}/${f}`),
       )
+
+      code = repCode
+      number = Number(repNum)
     }
 
-    const data = { files, staticFiles }
+    const data = { files, staticFiles, code, number, reportCount }
 
     return new Response(JSON.stringify(data), {
       status: 200,

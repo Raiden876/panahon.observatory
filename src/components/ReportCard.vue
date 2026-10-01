@@ -1,5 +1,5 @@
 <template>
-  <a :href="`/reports/c/${encodeURIComponent(data.name)}`" class="group">
+  <a :href="`/reports/${encodeURIComponent(data.id)}`" class="group">
     <img
       :src="`${resourcePath}/reports/${data.coverImg}`"
       alt="image"

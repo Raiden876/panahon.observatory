@@ -13,4 +13,7 @@ export const Report = z.object({
 export const ReportImages = z.object({
   files: z.string().array(),
   staticFiles: z.string().array(),
+  code: z.string().optional(),
+  number: z.number().optional(),
+  reportCount: z.number().optional(),
 })
