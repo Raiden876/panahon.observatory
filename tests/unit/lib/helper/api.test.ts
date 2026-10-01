@@ -1,58 +1,57 @@
 import { getLatestDate } from '@/lib/helper/api'
 
 import { parse } from 'date-fns'
-import { readFile } from 'fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 
-import * as common from '@/lib/helper/pages'
+const state = vi.hoisted(() => ({ resourceDir: '' }))
 
-vi.mock('fs/promises')
-vi.mock('@/stores/routes', () => ({
-  route: vi.fn(),
+vi.mock('@/lib/helper/pages', () => ({
+  get resourceDir() {
+    return state.resourceDir
+  },
+  resourcePath: '/resources',
 }))
 
-vi.spyOn(common, 'resourceDir', 'get').mockReturnValue('resource_dir')
+let workDir: string
 
-const mReadFile = vi.mocked(readFile)
+beforeAll(async () => {
+  workDir = await mkdtemp(path.join(tmpdir(), 'panahon-api-'))
+  state.resourceDir = workDir
+  await mkdir(path.join(workDir, 'model'), { recursive: true })
+})
 
-class CustomError extends Error implements NodeJS.ErrnoException {
-  constructor(
-    public code: string,
-    message: string,
-  ) {
-    super(message)
-    this.name = this.constructor.name
-  }
-}
+afterAll(async () => {
+  await rm(workDir, { recursive: true, force: true })
+})
 
 test('success', async () => {
-  const year = '2024'
-  const month = '04'
-  const day = '30'
-  const hour = '02'
   const dtJSON = {
-    year,
-    month,
-    day,
-    hour,
+    year: '2024',
+    month: '04',
+    day: '30',
+    hour: '02',
   }
-  const dtStr = `${year}-${month}-${day}_${hour} +08`
+  const dtStr = `${dtJSON.year}-${dtJSON.month}-${dtJSON.day}_${dtJSON.hour} +08`
   const dt = parse(dtStr, 'yyyy-MM-dd_HH X', new Date())
-  mReadFile.mockResolvedValue(JSON.stringify(dtJSON))
+
+  await writeFile(path.join(workDir, 'model/info.json'), JSON.stringify(dtJSON))
+  await writeFile(path.join(workDir, 'model/info_ewb.json'), JSON.stringify(dtJSON))
+
   await expect(getLatestDate()).resolves.toEqual(dt)
   await expect(getLatestDate('forecast')).resolves.toEqual(dt)
   await expect(getLatestDate('ewb')).resolves.toEqual(dt)
-  expect(mReadFile).toHaveBeenCalledWith(`${common.resourceDir}/model/info.json`, 'utf8')
-  expect(mReadFile).toHaveBeenCalledWith(`${common.resourceDir}/model/info_ewb.json`, 'utf8')
 })
 
 describe('error', () => {
   test('json file not found', async () => {
-    mReadFile.mockRejectedValueOnce(new CustomError('ENOENT', 'file not found'))
+    await rm(path.join(workDir, 'model/info.json'), { force: true })
     await expect(getLatestDate('forecast')).resolves.toBeUndefined()
   })
 
   test('invalid json string', async () => {
-    mReadFile.mockResolvedValueOnce('{"name": "John", "age": 30')
+    await writeFile(path.join(workDir, 'model/info.json'), '{"name": "John", "age": 30')
     await expect(getLatestDate('forecast')).resolves.toBeUndefined()
   })
 })

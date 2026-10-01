@@ -5,6 +5,8 @@ set -euo pipefail
 ENGINE="podman"
 REGISTRY="ghcr.io"
 PLATFORM="linux/amd64,linux/arm64"
+PLATFORM_SET=false
+ARCH=""
 TAG_SUFFIX=""
 USERNAME=""
 IMG_NAME=""
@@ -31,11 +33,13 @@ Options:
   -D, --docker            Use docker instead of podman
   --registry=REGISTRY     Container registry hostname (default: ghcr.io)
   --platform=PLATFORMS    Comma-separated list of target platforms (default: linux/amd64,linux/arm64)
+  --arch=ARCH             Local single-arch build (e.g. amd64, arm64, or linux/amd64)
   --suffix=SUFFIX         Tag suffix (appended as a suffix to the current date)
   -h, --help              Show this help message and exit
 
 Examples:
   $0 --local --suffix=beta
+  $0 --local --arch=amd64
   $0 --docker
 EOF
   exit 1
@@ -93,10 +97,16 @@ while [[ $# -gt 0 ]]; do
     TAG_SUFFIX="${1#*=}"
     shift
     ;;
-  --platform=*)
-    PLATFORM="${1#*=}"
-    shift
-    ;;
+    --platform=*)
+      PLATFORM="${1#*=}"
+      PLATFORM_SET=true
+      shift
+      ;;
+    --arch=*)
+      ARCH="${1#*=}"
+      PLATFORM_SET=true
+      shift
+      ;;
   -h | --help) usage ;;
   *)
     echo "Unknown argument: $1"
@@ -128,27 +138,63 @@ if [[ -z "$USERNAME" ]]; then
   exit 1
 fi
 
+if [[ -n "$ARCH" ]]; then
+  if [[ "$ARCH" == */* ]]; then
+    PLATFORM="$ARCH"
+  else
+    PLATFORM="linux/${ARCH}"
+  fi
+fi
+
+if [[ "$LOCAL_BUILD" == true && "$PLATFORM_SET" == true && "$PLATFORM" == *,* ]]; then
+  echo "Error: --local builds a single platform, but --platform='${PLATFORM}' has multiple."
+  echo "       Pass --arch (e.g. --arch=amd64) or a single --platform value."
+  exit 1
+fi
+
+ARCH_SUFFIX=""
+if [[ "$LOCAL_BUILD" == true && -n "$ARCH" ]]; then
+  ARCH_SUFFIX="${ARCH//\//-}"
+fi
+
 BASE_TAG="${REGISTRY}/${USERNAME}/${IMG_NAME}"
 DATE_STR="$(date +%Y%m%d)"
+
+TAG_SUFFIXES=""
+if [[ -n "$TAG_SUFFIX" ]]; then
+  TAG_SUFFIXES="-${TAG_SUFFIX}"
+fi
+if [[ -n "$ARCH_SUFFIX" ]]; then
+  TAG_SUFFIXES="${TAG_SUFFIXES}-${ARCH_SUFFIX}"
+fi
 
 VER_TAG="${DATE_STR}"
 if [[ -n "${PKG_VER}" ]]; then
   VER_TAG="${PKG_VER}-${VER_TAG}"
 fi
-if [[ -n "$TAG_SUFFIX" ]]; then
-  VER_TAG="${VER_TAG}-${TAG_SUFFIX}"
-fi
+VER_TAG="${VER_TAG}${TAG_SUFFIXES}"
 
-LATEST_TAG="${BASE_TAG}:latest"
-if [[ -n "$TAG_SUFFIX" ]]; then
-  LATEST_TAG="${BASE_TAG}:latest-${TAG_SUFFIX}"
-fi
+LATEST_TAG="${BASE_TAG}:latest${TAG_SUFFIXES}"
 
 FULL_TAG="${BASE_TAG}:${VER_TAG}"
 
 if [[ "$LOCAL_BUILD" == true ]]; then
-  echo "Performing local build with ${ENGINE}..."
-  "${ENGINE}" build -t "${LATEST_TAG}" -t "${FULL_TAG}" .
+  PLATFORM_ARGS=()
+  if [[ "$PLATFORM_SET" == true ]]; then
+    PLATFORM_ARGS=(--platform "${PLATFORM}")
+    echo "Performing local build with ${ENGINE} for ${PLATFORM}..."
+  else
+    echo "Performing local build with ${ENGINE} for the host platform..."
+  fi
+  "${ENGINE}" build \
+    "${PLATFORM_ARGS[@]}" \
+    --build-arg MODE="${BUILD_MODE}" \
+    -t "${LATEST_TAG}" \
+    -t "${FULL_TAG}" \
+    .
+  echo "Built local image(s):"
+  echo "  ${LATEST_TAG}"
+  echo "  ${FULL_TAG}"
 else
   if [[ "${ENGINE}" == "docker" ]]; then
     echo "Ensuring Docker buildx builder is ready..."

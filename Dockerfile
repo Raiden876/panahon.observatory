@@ -1,7 +1,7 @@
 FROM node:lts as base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
-RUN corepack enable && corepack prepare pnpm@11.5.3 --activate
+RUN corepack enable && corepack prepare pnpm@11.25.0 --activate
 
 FROM base as deps
 WORKDIR /app
