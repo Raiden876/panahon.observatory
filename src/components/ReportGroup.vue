@@ -3,16 +3,16 @@
     <div class="flex items-center gap-3 mb-4">
       <a
         href="/reports"
-        class="px-3 py-1.5 text-sm rounded-lg bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600"
+        class="px-3 py-1.5 text-sm font-medium rounded-lg bg-white/90 text-mo-Blue hover:bg-white shadow-sm transition ease-in duration-200"
       >
         &larr; Reports
       </a>
-      <h1 class="text-xl md:text-2xl font-bold text-gray-900 dark:text-white uppercase">{{ code }}</h1>
-      <span class="text-sm text-gray-500 dark:text-gray-400">{{ reports.length }}</span>
+      <h1 class="text-xl md:text-2xl font-bold text-white uppercase">{{ code }}</h1>
+      <span class="px-2 py-0.5 text-sm font-semibold rounded-full bg-black/40 text-white">{{ reports.length }}</span>
     </div>
 
-    <p v-if="isPending" class="p-4 text-gray-500">Loading…</p>
-    <p v-else-if="reports.length === 0" class="p-4 text-gray-500">No reports found.</p>
+    <p v-if="isPending" class="p-4 text-gray-200">Loading…</p>
+    <p v-else-if="reports.length === 0" class="p-4 text-gray-200">No reports found.</p>
 
     <div v-else class="grid grid-cols-2 md:grid-cols-5 gap-2 md:gap-4">
       <a
