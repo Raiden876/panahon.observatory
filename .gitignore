@@ -184,5 +184,9 @@ public/resources/climate/*
 *.tar.gz
 
 # Ignore Visual Studio cache and workspace files
+
 .vs/
 .opencode/
+
+/bak/
+prisma/*.db
