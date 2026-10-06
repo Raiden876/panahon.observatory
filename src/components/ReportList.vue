@@ -1,5 +1,5 @@
 <template>
-  <div ref="body-el" class="relative h-full overflow-y-scroll">
+  <div class="relative h-full overflow-y-scroll">
     <div v-if="userSession.data" class="absolute bottom-12 md:bottom-14 right-0 w-12 md:w-14 md:m-2">
       <TooltipProvider :delay-duration="0" :disable-hoverable-content="true">
         <TooltipRoot :open="coachVisible">
@@ -59,14 +59,14 @@
         @load="handleImgLoad($event, idx)"
       />
     </div>
+    <div ref="sentinel" class="h-px w-full" aria-hidden="true" />
   </div>
 </template>
 
 <script setup lang="ts">
   import { useInfiniteQuery } from '@tanstack/vue-query'
-  import { useScroll } from '@vueuse/core'
   import axios from 'axios'
-  import { computed, ref, watch, nextTick, useTemplateRef } from 'vue'
+  import { computed, ref, watch, onMounted, onBeforeUnmount, nextTick, useTemplateRef } from 'vue'
   import { TooltipArrow, TooltipContent, TooltipPortal, TooltipProvider, TooltipRoot, TooltipTrigger } from 'reka-ui'
 
   import { useSession } from '@/lib/auth-client'
@@ -97,11 +97,7 @@
     { immediate: true },
   )
 
-  const bodyEl = useTemplateRef('body-el')
-  const { arrivedState } = useScroll(bodyEl)
   const featuredImgPos = ref('landscape')
-
-  const reportCount = computed(() => reports.value?.length ?? 0)
 
   const PAGE_SIZE = 5
 
@@ -127,39 +123,38 @@
       const featImg = ev.target as HTMLImageElement
       if (featImg.height > featImg.width) featuredImgPos.value = 'portrait'
     }
-    loadMoreIfNeeded()
   }
 
   const handleFABClick = () => {
     location.href = '/reports/upload'
   }
 
-  watch(
-    arrivedState,
-    ({ bottom, y }) => {
-      // only load when there is actually room to scroll, otherwise
-      // loading a page that still doesn't fill the viewport would loop forever
-      if (bottom && y > 0) {
-        fetchNextPage()
-      }
-    },
-    { immediate: true },
-  )
+  // IntersectionObserver sentinel: works regardless of which ancestor
+  // actually scrolls, unlike useScroll on the component root.
+  const sentinel = useTemplateRef('sentinel')
+  const sentinelVisible = ref(false)
+  let observer: IntersectionObserver | undefined
 
-  const loadMoreIfNeeded = () => {
-    if (!hasNextPage.value || isFetchingNextPage.value) return
-    const el = bodyEl.value
-    if (el && el.scrollHeight <= el.clientHeight) {
+  const maybeFetch = () => {
+    if (sentinelVisible.value && hasNextPage.value && !isFetchingNextPage.value) {
       fetchNextPage()
     }
   }
 
-  watch(
-    () => reports.value?.length,
-    async () => {
-      await nextTick()
-      loadMoreIfNeeded()
-    },
-    { immediate: true },
-  )
+  onMounted(() => {
+    observer = new IntersectionObserver(
+      ([entry]) => {
+        sentinelVisible.value = entry.isIntersecting
+        if (entry.isIntersecting) maybeFetch()
+      },
+      { rootMargin: '300px' },
+    )
+    if (sentinel.value) observer.observe(sentinel.value)
+  })
+
+  onBeforeUnmount(() => observer?.disconnect())
+
+  // Re-check after each page settles: keeps loading while the sentinel is
+  // still in view (short pages), and stops once hasNextPage is false.
+  watch([sentinelVisible, () => reports.value?.length, isFetchingNextPage], maybeFetch)
 </script>
