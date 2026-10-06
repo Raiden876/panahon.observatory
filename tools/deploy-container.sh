@@ -4,16 +4,14 @@ set -euo pipefail
 
 ENGINE="podman"
 REGISTRY="ghcr.io"
-PLATFORM="linux/amd64,linux/arm64"
-PLATFORM_SET=false
+PLATFORM="linux/amd64"
 ARCH=""
 TAG_SUFFIX=""
 USERNAME=""
 IMG_NAME=""
 BUILD_MODE="production"
-LOCAL_BUILD=false
 PUSH_BUILD=false
-SKIP_BUILD=false
+MULTIARCH=false
 
 if ! command -v jq &>/dev/null; then
   echo "Error: jq is required to parse package.json but not found."
@@ -24,33 +22,34 @@ function usage() {
   cat <<EOF
 Usage: $0 [options]
 
+Builds the image locally by default. Add --push to publish it. The image
+is built for the host platform unless --arch or --multiarch is given.
+
 Options:
   -n, --image-name=IMAGE  Specify image name (default from package.json)
   -U, --user=USERNAME     Container registry username (required)
-  -l, --local             Build locally only, no pushing or multi-arch manifest
   -m, --mode              Build mode (default: "production")
-  -p, --push              Push built images and manifests to the registry
+  -p, --push              Push built image(s) to the registry
   -D, --docker            Use docker instead of podman
   --registry=REGISTRY     Container registry hostname (default: ghcr.io)
-  --platform=PLATFORMS    Comma-separated list of target platforms (default: linux/amd64,linux/arm64)
-  --arch=ARCH             Local single-arch build (e.g. amd64, arm64, or linux/amd64)
-  --suffix=SUFFIX         Tag suffix (appended as a suffix to the current date)
+  --arch=ARCH             Target architecture: amd64, arm64, or linux/amd64
+                          (default: host architecture)
+  --multiarch             Build a multi-arch manifest for --platform list
+  --platform=PLATFORMS    Comma-separated list used with --multiarch
+                          (default: linux/amd64,linux/arm64)
+  --suffix=SUFFIX         Tag suffix (appended to the version-date tag)
   -h, --help              Show this help message and exit
 
 Examples:
-  $0 --local --suffix=beta
-  $0 --local --arch=amd64
-  $0 --docker
+  $0 -U yohlime --arch=amd64                 # build amd64 locally
+  $0 -U yohlime --arch=amd64 -p --suffix=dev # build and push amd64
+  $0 -U yohlime --multiarch -p               # build + push multi-arch
 EOF
   exit 1
 }
 
 while [[ $# -gt 0 ]]; do
   case $1 in
-  -l | --local)
-    LOCAL_BUILD=true
-    shift
-    ;;
   -m)
     if [[ -n "${2:-}" ]]; then
       BUILD_MODE="$2"
@@ -97,16 +96,19 @@ while [[ $# -gt 0 ]]; do
     TAG_SUFFIX="${1#*=}"
     shift
     ;;
-    --platform=*)
-      PLATFORM="${1#*=}"
-      PLATFORM_SET=true
-      shift
-      ;;
-    --arch=*)
-      ARCH="${1#*=}"
-      PLATFORM_SET=true
-      shift
-      ;;
+  --multiarch)
+    MULTIARCH=true
+    shift
+    ;;
+  --platform=*)
+    PLATFORM="${1#*=}"
+    PLATFORM_SET=true
+    shift
+    ;;
+  --arch=*)
+    ARCH="${1#*=}"
+    shift
+    ;;
   -h | --help) usage ;;
   *)
     echo "Unknown argument: $1"
@@ -138,23 +140,34 @@ if [[ -z "$USERNAME" ]]; then
   exit 1
 fi
 
-if [[ -n "$ARCH" ]]; then
+if [[ "$MULTIARCH" == true && -n "$ARCH" ]]; then
+  echo "Error: --arch and --multiarch are mutually exclusive."
+  exit 1
+fi
+
+# Which platform(s) this run targets.
+ARCH_SUFFIX=""
+if [[ "$MULTIARCH" == true ]]; then
+  echo "Building multi-arch manifest for: ${PLATFORM}"
+elif [[ -n "$ARCH" ]]; then
   if [[ "$ARCH" == */* ]]; then
     PLATFORM="$ARCH"
   else
     PLATFORM="linux/${ARCH}"
   fi
-fi
-
-if [[ "$LOCAL_BUILD" == true && "$PLATFORM_SET" == true && "$PLATFORM" == *,* ]]; then
-  echo "Error: --local builds a single platform, but --platform='${PLATFORM}' has multiple."
-  echo "       Pass --arch (e.g. --arch=amd64) or a single --platform value."
-  exit 1
-fi
-
-ARCH_SUFFIX=""
-if [[ "$LOCAL_BUILD" == true && -n "$ARCH" ]]; then
   ARCH_SUFFIX="${ARCH//\//-}"
+else
+  HOST_ARCH="$(uname -m)"
+  case "$HOST_ARCH" in
+  x86_64 | amd64) PLATFORM="linux/amd64" ;;
+  aarch64 | arm64) PLATFORM="linux/arm64" ;;
+  *) PLATFORM="" ;;
+  esac
+  if [[ -n "$PLATFORM" ]]; then
+    ARCH_SUFFIX="${PLATFORM//\//-}"
+  else
+    echo "Note: unknown host architecture '${HOST_ARCH}', building for the engine default."
+  fi
 fi
 
 BASE_TAG="${REGISTRY}/${USERNAME}/${IMG_NAME}"
@@ -175,29 +188,10 @@ fi
 VER_TAG="${VER_TAG}${TAG_SUFFIXES}"
 
 LATEST_TAG="${BASE_TAG}:latest${TAG_SUFFIXES}"
-
 FULL_TAG="${BASE_TAG}:${VER_TAG}"
 
-if [[ "$LOCAL_BUILD" == true ]]; then
-  PLATFORM_ARGS=()
-  if [[ "$PLATFORM_SET" == true ]]; then
-    PLATFORM_ARGS=(--platform "${PLATFORM}")
-    echo "Performing local build with ${ENGINE} for ${PLATFORM}..."
-  else
-    echo "Performing local build with ${ENGINE} for the host platform..."
-  fi
-  "${ENGINE}" build \
-    "${PLATFORM_ARGS[@]}" \
-    --build-arg MODE="${BUILD_MODE}" \
-    -t "${LATEST_TAG}" \
-    -t "${FULL_TAG}" \
-    .
-  echo "Built local image(s):"
-  echo "  ${LATEST_TAG}"
-  echo "  ${FULL_TAG}"
-else
+if [[ "$MULTIARCH" == true ]]; then
   if [[ "${ENGINE}" == "docker" ]]; then
-    echo "Ensuring Docker buildx builder is ready..."
     if ! docker buildx inspect buildx-builder &>/dev/null; then
       docker buildx create --use --name buildx-builder
     else
@@ -205,42 +199,62 @@ else
     fi
     docker buildx inspect --bootstrap
 
-    if [[ "${PUSH_BUILD}" == true ]]; then
-      PUSH_FLAG="--push"
-    else
-      PUSH_FLAG=""
-    fi
+    PUSH_FLAG=""
+    [[ "$PUSH_BUILD" == true ]] && PUSH_FLAG="--push"
 
-    echo "Running multi-arch build and push with Docker buildx..."
+    echo "Running multi-arch build for ${PLATFORM}..."
     docker buildx build --platform "${PLATFORM}" \
       "${PUSH_FLAG}" \
       -t "${LATEST_TAG}" \
       -t "${FULL_TAG}" \
+      --build-arg MODE="${BUILD_MODE}" \
       .
   else
-    if podman images --filter "reference=${FULL_TAG}" --format "{{.Repository}}:{{.Tag}}" | grep -q "^${FULL_TAG}$"; then
-      echo "Local manifest ${FULL_TAG} exists. Skipping build."
-      SKIP_BUILD=true
-    fi
+    # Podman builds a manifest list; use arch-specific tags inside it so
+    # the same LATEST/FULL tags can hold multiple architectures safely.
+    podman manifest rm "${FULL_TAG}" 2>/dev/null || true
+    podman manifest create "${FULL_TAG}"
 
-    if [[ "${SKIP_BUILD}" == false ]]; then
-      podman manifest rm "${FULL_TAG}" 2>/dev/null || true
-      podman manifest create "${FULL_TAG}"
-
-      podman build --platform "${PLATFORM}" \
+    IFS=',' read -ra ARCHES <<<"${PLATFORM}"
+    for p in "${ARCHES[@]}"; do
+      echo "Building ${p}..."
+      podman build --platform "${p}" \
         --manifest "${FULL_TAG}" \
         --build-arg MODE="${BUILD_MODE}" \
         .
-    fi
+    done
 
     podman tag "${FULL_TAG}" "${LATEST_TAG}"
 
-    if [[ "${PUSH_BUILD}" == true ]]; then
-      echo "Pushing manifest and images to registry..."
+    if [[ "$PUSH_BUILD" == true ]]; then
+      echo "Pushing manifests..."
       podman manifest push --all "${FULL_TAG}" "docker://${FULL_TAG}"
       podman manifest push --all "${LATEST_TAG}" "docker://${LATEST_TAG}"
     else
-      echo "Build complete. Not pushing images to registry (use --push to enable)."
+      echo "Built local manifest(s) (not pushed):"
+      echo "  ${LATEST_TAG}"
+      echo "  ${FULL_TAG}"
     fi
+  fi
+else
+  PLATFORM_ARGS=()
+  [[ -n "$PLATFORM" ]] && PLATFORM_ARGS=(--platform "${PLATFORM}")
+
+  echo "Building ${PLATFORM:-host platform} with ${ENGINE}..."
+  "${ENGINE}" build \
+    "${PLATFORM_ARGS[@]}" \
+    --build-arg MODE="${BUILD_MODE}" \
+    -t "${LATEST_TAG}" \
+    -t "${FULL_TAG}" \
+    .
+
+  if [[ "$PUSH_BUILD" == true ]]; then
+    echo "Pushing image(s)..."
+    "${ENGINE}" push "${LATEST_TAG}"
+    "${ENGINE}" push "${FULL_TAG}"
+  else
+    echo "Built local image(s) (not pushed):"
+    echo "  ${LATEST_TAG}"
+    echo "  ${FULL_TAG}"
   fi
 fi
