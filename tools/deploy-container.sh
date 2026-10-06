@@ -12,6 +12,7 @@ IMG_NAME=""
 BUILD_MODE="production"
 PUSH_BUILD=false
 MULTIARCH=false
+REV_LENGTH=7
 
 if ! command -v jq &>/dev/null; then
   echo "Error: jq is required to parse package.json but not found."
@@ -37,7 +38,9 @@ Options:
   --multiarch             Build a multi-arch manifest for --platform list
   --platform=PLATFORMS    Comma-separated list used with --multiarch
                           (default: linux/amd64,linux/arm64)
-  --suffix=SUFFIX         Tag suffix (appended to the version-date tag)
+  --rev-length=N          Short git revision length for the version tag
+                          (default: 7)
+  --suffix=SUFFIX         Tag suffix (appended to the version-rev tag)
   -h, --help              Show this help message and exit
 
 Examples:
@@ -98,6 +101,14 @@ while [[ $# -gt 0 ]]; do
     ;;
   --multiarch)
     MULTIARCH=true
+    shift
+    ;;
+  --rev-length=*)
+    REV_LENGTH="${1#*=}"
+    if ! [[ "$REV_LENGTH" =~ ^[0-9]+$ ]]; then
+      echo "Error: --rev-length requires a positive integer."
+      exit 1
+    fi
     shift
     ;;
   --platform=*)
@@ -171,7 +182,14 @@ else
 fi
 
 BASE_TAG="${REGISTRY}/${USERNAME}/${IMG_NAME}"
-DATE_STR="$(date +%Y%m%d)"
+
+# Version the image by the short git commit instead of a date, so a tag
+# maps to an exact revision. Falls back to the date outside a git checkout.
+if command -v git >/dev/null 2>&1 && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  REV="$(git rev-parse --short="${REV_LENGTH}" HEAD 2>/dev/null || echo nogit)"
+else
+  REV="$(date +%Y%m%d)"
+fi
 
 TAG_SUFFIXES=""
 if [[ -n "$TAG_SUFFIX" ]]; then
@@ -181,7 +199,7 @@ if [[ -n "$ARCH_SUFFIX" ]]; then
   TAG_SUFFIXES="${TAG_SUFFIXES}-${ARCH_SUFFIX}"
 fi
 
-VER_TAG="${DATE_STR}"
+VER_TAG="${REV}"
 if [[ -n "${PKG_VER}" ]]; then
   VER_TAG="${PKG_VER}-${VER_TAG}"
 fi
