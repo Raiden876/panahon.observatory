@@ -1,3 +1,5 @@
+import '@/lib/runtime-env'
+
 import { defineMiddleware, sequence } from 'astro:middleware'
 
 import { auth } from '@/lib/auth'

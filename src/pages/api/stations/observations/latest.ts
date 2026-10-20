@@ -1,3 +1,5 @@
+import '@/lib/runtime-env'
+
 import type { APIRoute } from 'astro'
 import { getSecret } from 'astro:env/server'
 import axios from 'axios'
