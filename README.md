@@ -68,6 +68,7 @@ Create a `.env` file at the root with the following required environment variabl
 | `MAPBOX_SOURCE_LAYER`  | Tileset layer                                 | `<your_tileset_layer>`                       |
 | `MAPBOX_ATTRIBUTE_KEY` | Layer attribute key                           | `<your_layer_attribute_key>`                 |
 | `PUBLIC_API_URL`       | Panahon API URL                               | `https://pahanon.observatory.ph/data/api/v1` |
+| `PANAHON_API_KEY`      | API key for the station observation proxy (runtime secret; set in the environment) | `<your_api_key>` |
 | `DATABASE_URL`         | SQLite database file connection string        | `file:./panahon.db`                          |
 | `BETTER_AUTH_SECRET`   | Secret key for Better Auth authentication     | `<your_better_auth_secret>`                  |
 | `BETTER_AUTH_URL`      | Base URL for Better Auth backend              | `https://panahon.observatory.ph`             |

@@ -11,6 +11,15 @@ devenv.local.nix
 # direnv
 .direnv
 
+# Local/dev env files; secrets are provided at runtime. Keep .env and
+# .env.production (the production build reads APP_*/PUBLIC_* from them).
+.env.development
+.env.development.local
+.env.test
+.env.test.local
+.env.local
+.env.production.local
+
 .astro/
 dist/
 dev-dist/

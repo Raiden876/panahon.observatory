@@ -1,4 +1,4 @@
-import { defineConfig } from 'astro/config'
+import { defineConfig, envField } from 'astro/config'
 import { loadEnv } from 'vite'
 
 import mkcert from 'vite-plugin-mkcert'
@@ -26,6 +26,13 @@ export default defineConfig({
         },
   site: APP_SITE,
   base: basePath,
+  env: {
+    schema: {
+      // Read at runtime (not inlined into the bundle); provide it via the
+      // container environment so the key can be rotated without a rebuild.
+      PANAHON_API_KEY: envField.string({ context: 'server', access: 'secret', optional: true }),
+    },
+  },
   security: {
     checkOrigin: false,
   },
