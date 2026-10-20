@@ -9,8 +9,8 @@
     "start": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "container:build": "./tools/deploy-container.sh",
-    "container:push": "./tools/deploy-container.sh --push",
+    "container:build": "./scripts/deploy-container.sh",
+    "container:push": "./scripts/deploy-container.sh --push",
     "astro": "astro",
     "test:unit": "vitest --dom"
   },

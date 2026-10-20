@@ -31,5 +31,6 @@ public/resources/*
 
 .bak/
 tools/
+scripts/
 *.tgz
 *.tar.gz
