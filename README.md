@@ -49,9 +49,12 @@ Access at: `http://localhost:<APP_PORT>`
 For production, use either Podman (preferred) or Docker for deployment.
 
 ```sh
-pnpm deploy:podman
-# pnpm deploy:docker
+./scripts/deploy-container.sh -U <registry-user>            # local build
+./scripts/deploy-container.sh -U <registry-user> --push      # build and push
 ```
+
+Bump the version in `package.json` with `./scripts/bump-version.sh patch|minor|major`
+(add `--commit` to commit unsigned, `--tag` to also create `vX.Y.Z`).
 
 ## Environment Configuration
 
