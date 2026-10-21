@@ -16,13 +16,26 @@ in {
   languages.javascript = {
     enable = true;
     package = node;
-    pnpm.enable = true;
-    pnpm.package = pnpm;
+    pnpm = {
+      enable = true;
+      package = pnpm;
+    };
   };
 
   enterShell = ''
     pnpm --version
   '';
+
+  tasks."deps:install" = {
+    exec = "pnpm install";
+    showOutput = true;
+  };
+
+  # `devenv up` installs deps, then runs the Astro dev server (https://localhost:8000).
+  processes.web = {
+    exec = "pnpm dev";
+    after = [ "deps:install" ];
+  };
 
   enterTest = ''
     pnpm run test:unit
