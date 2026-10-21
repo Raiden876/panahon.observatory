@@ -5,7 +5,24 @@ declare global {
   interface Window {
     dataLayer: Record<string, any>[]
     gtag: (...args: any[]) => void
+    __PANAHON_GA_ID__?: string
   }
+}
+
+const loadAnalytics = () => {
+  if (!acceptedCategory('analytics')) return
+
+  const id = window.__PANAHON_GA_ID__
+  if (!id || document.getElementById('ga-gtag')) return
+
+  const script = document.createElement('script')
+  script.id = 'ga-gtag'
+  script.async = true
+  script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(id)}`
+  document.head.appendChild(script)
+
+  window.gtag('js', new Date())
+  window.gtag('config', id)
 }
 
 const updateGtagConsent = () => {
@@ -15,6 +32,7 @@ const updateGtagConsent = () => {
     ad_personalization: acceptedCategory('advertisement') ? 'granted' : 'denied',
     analytics_storage: acceptedCategory('analytics') ? 'granted' : 'denied',
   })
+  loadAnalytics()
 }
 
 export const config: CookieConsentConfig = {

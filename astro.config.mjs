@@ -40,11 +40,12 @@ export default defineConfig({
     vue({ appEntrypoint: '/src/pages/_app' }),
     UnoCSS(),
     AstroPWA({
-      registerType: 'autoUpdate',
+      // Keep the web manifest (installability) but retire the offline service
+      // worker: the app is SSR and renders live data, so precaching (11+ MB)
+      // only slows first load. Existing registrations unregister on update.
+      selfDestroying: true,
+      injectRegister: null,
       base: basePath,
-      workbox: {
-        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
-      },
       includeAssets: ['favicon.ico'],
       manifest: {
         name: 'Manila Observatory - Panahon',
@@ -77,10 +78,6 @@ export default defineConfig({
       },
       pwaAssets: {
         config: true,
-      },
-      devOptions: {
-        enabled: true,
-        navigateFallbackAllowlist: [/^\/$/],
       },
     }),
   ],

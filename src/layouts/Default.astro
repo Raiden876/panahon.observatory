@@ -2,7 +2,6 @@
 import { pwaAssetsHead } from 'virtual:pwa-assets/head'
 import { pwaInfo } from 'virtual:pwa-info'
 
-import ReloadPrompt from '@/components/ReloadPrompt.astro'
 import CookieConsent from '@/components/CookieConsent.astro'
 import Footer from '@/components/Footer.astro'
 import NavBar from '@/components/NavBar.vue'
@@ -24,26 +23,23 @@ const { description: pageLabel, label: pageDesc } = Astro.locals.page
     {pwaAssetsHead.themeColor && <meta name="theme-color" content={pwaAssetsHead.themeColor.content} />}
     {pwaAssetsHead.links.map((link) => <link {...link} />)}
     {pwaInfo && <Fragment set:html={pwaInfo.webManifest.linkTag} />}
-    <script src="/src/pwa.ts"></script>
-    <script src={`https://www.googletagmanager.com/gtag/js?id=${gaMeasurementID}`} is:inline></script>
-    <script define:vars={{ gaMeasurementID }}>
+    <script is:inline define:vars={{ gaMeasurementID }}>
       window.dataLayer = window.dataLayer || []
 
       window.gtag = function gtag() {
-        dataLayer.push(arguments)
+        window.dataLayer.push(arguments)
       }
 
-      window.gtag('js', new Date())
+      window.__PANAHON_GA_ID__ = gaMeasurementID
       window.gtag('consent', 'default', {
         ad_storage: 'denied',
         ad_user_data: 'denied',
         ad_personalization: 'denied',
         analytics_storage: 'denied',
       })
-      window.gtag('config', gaMeasurementID)
     </script>
   </head>
-  <body class="fixed inset-0 bg-gray-700/30" aria-hidden="true">
+  <body class="fixed inset-0 bg-gray-700/30">
     <!-- moved gray background to body itself -->
     <div class="flex justify-center items-center">
       <div class="max-w-screen-2xl flex flex-col w-full select-none h-screen">
@@ -55,7 +51,6 @@ const { description: pageLabel, label: pageDesc } = Astro.locals.page
         </div>
         <Footer class="z-50" />
         <CookieConsent />
-        <ReloadPrompt />
       </div>
     </div>
   </body>

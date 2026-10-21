@@ -75,6 +75,7 @@ export default defineConfig({
             url("/assets/fonts/TrajanPro-Regular.woff")format("woff");
           font-weight: normal;
           font-style: normal;
+          font-display: swap;
         }
         @font-face {
           font-family: "TrajanPro";
@@ -82,6 +83,7 @@ export default defineConfig({
             url("/assets/fonts/TrajanPro-Bold.woff")format("woff");
           font-weight: bold;
           font-style: normal;
+          font-display: swap;
         }
         `,
     },
