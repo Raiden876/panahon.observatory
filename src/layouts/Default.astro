@@ -8,8 +8,6 @@ import NavBar from '@/components/NavBar.vue'
 
 const gaMeasurementID = import.meta.env.GA_MEASUREMENT_ID
 
-const navMode = 'default' // default, alternate
-
 const { description: pageLabel, label: pageDesc } = Astro.locals.page
 ---
 
@@ -44,7 +42,7 @@ const { description: pageLabel, label: pageDesc } = Astro.locals.page
     <div class="flex justify-center items-center">
       <div class="max-w-screen-2xl flex flex-col w-full select-none h-screen">
         <!-- uses vue components from ./components folder -->
-        <NavBar mode={navMode} client:load />
+        <NavBar client:load />
         <div class="bg-gray-700 text-gray-200 flex-1 overflow-y-auto z-0">
           <slot />
           <!-- slot for code within .astro file which uses layout -->
