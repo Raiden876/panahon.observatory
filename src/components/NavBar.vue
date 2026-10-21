@@ -8,7 +8,10 @@
     >
       <!-- left half of the navbar -->
       <div class="hidden md:flex flex-col text-white items-center">
-        <h1 class="font-trajan text-xl md:text-2xl tracking-3px">Panahon</h1>
+        <a href="/" class="flex items-center gap-2">
+          <img src="/pwa-192x192.png" alt="MO" class="h-8 w-8 md:h-10 md:w-10 shrink-0" />
+          <span class="font-trajan text-xl md:text-2xl tracking-3px">Panahon</span>
+        </a>
         <div>
           <a
             v-for="tab in pages.filter(({ visible }) => visible ?? true)"
@@ -34,18 +37,10 @@
       </div>
       <div class="relative flex flex-row-reverse justify-between items-center w-full md:w-auto">
         <!-- constructs the right half of the navbar -->
-        <div class="flex items-center space-x-2 md:space-x-4">
-          <div class="hidden md:flex md:flex-col justify-between items-center">
-            <h1 class="font-trajan text-mo-Blue text-sm md:text-xl md:tracking-widest md:font-semibold">
-              Manila Observatory
-            </h1>
-            <h3 class="text-navbar-Subtitle hidden md:flex md:text-xs">
-              Committed to a scientific culture for sustainable development
-            </h3>
-          </div>
-          <h1 class="flex md:hidden font-trajan text-mo-Blue text-xl">Panahon | MO</h1>
-          <img src="/pwa-192x192.png" alt="Logo" class="h-8 w-8 md:h-12 md:w-12" />
-        </div>
+        <a href="/" class="flex md:hidden items-center gap-2">
+          <img src="/pwa-192x192.png" alt="MO" class="h-8 w-8 shrink-0" />
+          <span class="font-trajan text-mo-Blue text-xl">Panahon</span>
+        </a>
         <div class="flex md:hidden">
           <button
             class="flex items-center px-3 py-2 border rounded hover:text-white hover:border-white hover:bg-black ml-2"
@@ -93,23 +88,10 @@
     <nav v-else id="navbar2" class="flex flex-col justify-between items-center bg-white shadow-lg">
       <!-- header -->
       <div class="flex justify-between items-center w-full px-2 md:px-6 py-2">
-        <h1 class="font-trajan text-mo-Blue flex-inline text-xl md:text-4xl md:tracking-wider md:font-semibold">
-          Panahon<span class="md:hidden">&nbsp;| MO</span>
-        </h1>
-        <div class="flex justify-between items-center">
-          <!-- constructs the right half of the navbar -->
-          <div class="flex items-center space-x-2 md:space-x-4">
-            <div class="hidden md:flex flex-col justify-between items-center">
-              <h1 class="font-trajan text-mo-Blue text-sm md:text-xl md:tracking-widest md:font-semibold">
-                Manila Observatory
-              </h1>
-              <h3 class="text-navbar-Subtitle hidden md:flex md:text-xs">
-                Committed to a scientific culture for sustainable development
-              </h3>
-            </div>
-            <img src="/pwa-192x192.png" alt="Logo" class="h-8 w-8 md:h-12 md:w-12" />
-          </div>
-        </div>
+        <a href="/" class="flex items-center gap-2">
+          <img src="/pwa-192x192.png" alt="MO" class="h-8 w-8 md:h-10 md:w-10 shrink-0" />
+          <span class="font-trajan text-mo-Blue text-xl md:text-4xl md:tracking-wider md:font-semibold">Panahon</span>
+        </a>
       </div>
       <!-- menu -->
       <div class="bg-mo-Blue flex justify-center w-full py-1">
