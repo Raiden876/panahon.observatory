@@ -10,7 +10,7 @@
       <div class="hidden md:flex flex-col text-white items-center">
         <a href="/" class="flex items-center gap-2">
           <img src="/pwa-192x192.png" alt="MO" class="h-8 w-8 md:h-10 md:w-10 shrink-0" />
-          <span class="font-trajan text-xl md:text-2xl tracking-3px">Panahon</span>
+          <span class="font-trajan text-xl md:text-2xl tracking-3px relative top-[0.14em]">Panahon</span>
         </a>
         <div>
           <a
@@ -39,7 +39,7 @@
         <!-- constructs the right half of the navbar -->
         <a href="/" class="flex md:hidden items-center gap-2">
           <img src="/pwa-192x192.png" alt="MO" class="h-8 w-8 shrink-0" />
-          <span class="font-trajan text-mo-Blue text-xl">Panahon</span>
+          <span class="font-trajan text-mo-Blue text-xl relative top-[0.14em]">Panahon</span>
         </a>
         <div class="flex md:hidden">
           <button
@@ -90,7 +90,10 @@
       <div class="flex justify-between items-center w-full px-2 md:px-6 py-2">
         <a href="/" class="flex items-center gap-2">
           <img src="/pwa-192x192.png" alt="MO" class="h-8 w-8 md:h-10 md:w-10 shrink-0" />
-          <span class="font-trajan text-mo-Blue text-xl md:text-4xl md:tracking-wider md:font-semibold">Panahon</span>
+          <span
+            class="font-trajan text-mo-Blue text-xl md:text-4xl md:tracking-wider md:font-semibold relative top-[0.14em]"
+            >Panahon</span
+          >
         </a>
       </div>
       <!-- menu -->
