@@ -1,4 +1,4 @@
-FROM node:lts as base
+FROM node:24 as base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
 RUN corepack enable && corepack prepare pnpm@11.25.0 --activate
@@ -24,7 +24,7 @@ WORKDIR /app
 COPY . .
 RUN pnpm build --mode "$MODE"
 
-FROM node:lts-slim as deploy
+FROM node:24-slim as deploy
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
   libpango1.0-0 \

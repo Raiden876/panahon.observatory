@@ -13,6 +13,7 @@ BUILD_MODE="production"
 PUSH_BUILD=false
 MULTIARCH=false
 REV_LENGTH=7
+ARCH_SUFFIX_TAG=false
 
 if ! command -v jq &>/dev/null; then
   echo "Error: jq is required to parse package.json but not found."
@@ -40,6 +41,8 @@ Options:
                           (default: linux/amd64,linux/arm64)
   --rev-length=N          Short git revision length for the version tag
                           (default: 7)
+  --arch-suffix           Append the architecture to the tag (e.g. -amd64);
+                          off by default so tags stay arch-neutral
   --suffix=SUFFIX         Tag suffix (appended to the version-rev tag)
   -h, --help              Show this help message and exit
 
@@ -101,6 +104,10 @@ while [[ $# -gt 0 ]]; do
     ;;
   --multiarch)
     MULTIARCH=true
+    shift
+    ;;
+  --arch-suffix)
+    ARCH_SUFFIX_TAG=true
     shift
     ;;
   --rev-length=*)
@@ -193,7 +200,7 @@ TAG_SUFFIXES=""
 if [[ -n "$TAG_SUFFIX" ]]; then
   TAG_SUFFIXES="-${TAG_SUFFIX}"
 fi
-if [[ -n "$ARCH_SUFFIX" ]]; then
+if [[ "$ARCH_SUFFIX_TAG" == true && -n "$ARCH_SUFFIX" ]]; then
   TAG_SUFFIXES="${TAG_SUFFIXES}-${ARCH_SUFFIX}"
 fi
 
