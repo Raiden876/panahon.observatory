@@ -7,10 +7,9 @@ import { $activePage, setActivePage } from '@/stores/routes'
 
 const pageMiddleware = defineMiddleware((context, next) => {
   setActivePage(context.url.pathname)
-
-  $activePage.subscribe((p) => {
-    context.locals.page = p
-  })
+  // Read the value directly; subscribing here leaked one listener (and the
+  // request context it closes over) per request.
+  context.locals.page = $activePage.get()
   return next()
 })
 

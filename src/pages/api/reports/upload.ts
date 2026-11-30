@@ -120,6 +120,7 @@ export const POST: APIRoute = async (context) => {
   const job = createJob(jobId)
 
   ;(async function () {
+    let pdfDoc: Awaited<ReturnType<typeof pdf>> | undefined
     try {
       await writeFile(pdfPath, pdfBuffer)
       job.emit('progress', { status: 'uploaded' })
@@ -131,7 +132,7 @@ export const POST: APIRoute = async (context) => {
       }
       await writeFile(path.resolve(reportsDir, 'draft.json'), JSON.stringify(reportConf))
 
-      const pdfDoc = await pdf(pdfPath, { scale: 2 })
+      pdfDoc = await pdf(pdfPath, { scale: 2 })
 
       if (pdfDoc.length > MAX_PAGES) {
         throw new Error(`Report exceeds the ${MAX_PAGES} page limit`)
@@ -158,6 +159,9 @@ export const POST: APIRoute = async (context) => {
       console.error('Error processing report upload:', err)
       job.emit('error', { error: err instanceof Error ? err.message : String(err) })
     } finally {
+      // Release the pdf.js document/worker; otherwise its memory lingers
+      // until GC and repeated uploads can exhaust the heap.
+      await pdfDoc?.destroy().catch(() => {})
       removeJob(jobId)
     }
   })()
