@@ -53,8 +53,33 @@ For production, use either Podman (preferred) or Docker for deployment.
 ./scripts/deploy-container.sh -U <registry-user> --push      # build and push
 ```
 
-Bump the version in `package.json` with `./scripts/bump-version.sh patch|minor|major`
+### Versioning
+
+Versions follow semver and are bumped in the same push as the change, before
+building an image:
+
+| Change                                             | Bump |
+| -------------------------------------------------- | ---- |
+| `fix:`, `perf:`                                    | patch |
+| `feat:`                                            | minor |
+| breaking change (`!` / `BREAKING CHANGE`)          | major |
+| `chore:`, `docs:`, `style:`, `test:`, `refactor:`  | none |
+
+`./scripts/release.sh` performs the standard flow: bump `package.json`, commit
+it unsigned, and tag `vX.Y.Z`.
+
+```sh
+./scripts/release.sh patch                              # bump + commit + tag
+./scripts/release.sh patch --push                       # also push branch and tag
+./scripts/release.sh patch --push --deploy -U yohlime   # also build/push image
+```
+
+`./scripts/bump-version.sh patch|minor|major` remains available for a bare bump
 (add `--commit` to commit unsigned, `--tag` to also create `vX.Y.Z`).
+
+Image tags are `<version>-<short-sha>`, so every image maps to an exact commit.
+`deploy-container.sh` reads the version from `HEAD` and warns when it has no
+matching `v*` tag.
 
 ## Environment Configuration
 

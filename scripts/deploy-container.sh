@@ -146,11 +146,30 @@ if [[ -z "${IMG_NAME}" ]]; then
   fi
 fi
 
-if [[ -f "package.json" ]]; then
-  PKG_VER=$(jq -r '.version' package.json)
-  if [[ "$PKG_VER" == "null" || -z "$PKG_VER" ]]; then
-    PKG_VER=""
+# Resolve the git state once: the image tag must describe the commit being built.
+IN_GIT=false
+if command -v git >/dev/null 2>&1 && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  IN_GIT=true
+fi
+
+# Prefer the committed package.json so a dirty working tree cannot produce a
+# version tag that does not match the built revision.
+PKG_VER=""
+if $IN_GIT && git cat-file -e HEAD:package.json 2>/dev/null; then
+  PKG_VER="$(git show HEAD:package.json | jq -r '.version // empty')"
+elif [[ -f "package.json" ]]; then
+  PKG_VER="$(jq -r '.version // empty' package.json)"
+fi
+
+if $IN_GIT && [[ -f "package.json" ]]; then
+  WORKTREE_VER="$(jq -r '.version // empty' package.json)"
+  if [[ -n "$WORKTREE_VER" && "$WORKTREE_VER" != "$PKG_VER" ]]; then
+    echo "Warning: package.json is ${WORKTREE_VER} in the working tree but ${PKG_VER} at HEAD; tagging with the committed version."
   fi
+fi
+
+if $IN_GIT && [[ -n "$PKG_VER" ]] && ! git rev-parse -q --verify "refs/tags/v${PKG_VER}" >/dev/null; then
+  echo "Warning: no v${PKG_VER} tag exists; run ./scripts/release.sh to bump and tag a release."
 fi
 
 if [[ -z "$USERNAME" ]]; then
@@ -190,7 +209,7 @@ BASE_TAG="${REGISTRY}/${USERNAME}/${IMG_NAME}"
 
 # Version the image by the short git commit instead of a date, so a tag
 # maps to an exact revision. Falls back to the date outside a git checkout.
-if command -v git >/dev/null 2>&1 && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+if [[ "$IN_GIT" == true ]]; then
   REV="$(git rev-parse --short="${REV_LENGTH}" HEAD 2>/dev/null || echo nogit)"
 else
   REV="$(date +%Y%m%d)"
