@@ -1,0 +1,11 @@
+---
+import DefaultLayout from '@/layouts/Default.astro'
+import ForecastExplorer from '@/components/ForecastExplorer.vue'
+import { publicMapboxToken } from '@/lib/mapboxConfig'
+import { loadEnv } from 'vite'
+const mapboxToken = publicMapboxToken(process.env.MAPBOX_TOKEN, loadEnv(import.meta.env.MODE, process.cwd(), '').MAPBOX_TOKEN, import.meta.env.MAPBOX_TOKEN)
+---
+
+<DefaultLayout hideFromAssistiveTechnology={false}>
+  <ForecastExplorer mapboxToken={mapboxToken} client:only="vue" />
+</DefaultLayout>

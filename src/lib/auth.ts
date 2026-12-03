@@ -1,9 +1,14 @@
+import '@/lib/runtime-env'
+
 import { betterAuth } from 'better-auth'
 import { prismaAdapter } from 'better-auth/adapters/prisma'
 import { PrismaClient } from '@prisma/client'
 
 const prisma = new PrismaClient()
+const configuredAuthUrl = process.env.BETTER_AUTH_URL
+const baseURL = configuredAuthUrl === '${APP_SITE}' ? (process.env.APP_SITE || import.meta.env.SITE) : configuredAuthUrl
 export const auth = betterAuth({
+  baseURL,
   database: prismaAdapter(prisma, {
     provider: 'sqlite',
   }),

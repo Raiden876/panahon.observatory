@@ -1,5 +1,3 @@
-import { atom } from 'nanostores'
-
 const defaultPageName = 'index'
 
 export const baseAPIPath = import.meta.env.PUBLIC_API_URL.replace(/\/$/, '')
@@ -25,6 +23,7 @@ export const pages: Page[] = [
     to: '/',
   },
   { name: 'models', description: 'Model Results - Forecasts and Maps', label: 'Models', to: '/models' },
+  { name: 'ai_models', description: 'Explore the world with an interactive map', label: 'AI Models', to: '/AI-Models', visible: false },
   { name: 'climate', description: 'Philippine Climate Information', label: 'Climate', to: '/climate' },
   { name: 'reports', description: 'Tropical Cyclone Report', label: 'Reports', to: '/reports' },
   {
@@ -74,13 +73,7 @@ export const pages: Page[] = [
 
 const defaultPage = pages.find(({ name }) => name === defaultPageName)!
 
-export const $activePage = atom<Page>(defaultPage)
-
-export const setActivePage = (pathName: string) => {
-  const newPage =
-    pathName === '/'
-      ? defaultPage
-      : pages.filter(({ name }) => name !== defaultPage?.name).find(({ to }) => pathName === to)
-
-  if (newPage) $activePage.set(newPage)
+export function pageForPath(pathName: string): Page {
+  const path = pathName.replace(/\/$/, '') || '/'
+  return pages.find(({ to }) => to === path) ?? defaultPage
 }

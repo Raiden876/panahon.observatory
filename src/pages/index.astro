@@ -5,8 +5,10 @@ import DefaultLayout from '@/layouts/Default.astro'
 import MapBox from '@/components/MapBox.vue'
 import WeatherDashBoard from '@/components/WeatherDashboard.vue'
 import WeatherInfoPanel from '@/components/WeatherInfoPanel.vue'
+import { publicMapboxToken } from '@/lib/mapboxConfig'
+import { loadEnv } from 'vite'
 
-const mapboxToken = import.meta.env.MAPBOX_TOKEN as string
+const mapboxToken = publicMapboxToken(process.env.MAPBOX_TOKEN, loadEnv(import.meta.env.MODE, process.cwd(), '').MAPBOX_TOKEN, import.meta.env.MAPBOX_TOKEN)
 
 const viewType = Astro.url.searchParams.get('view')
 const stationID = Astro.url.searchParams.get('id')

@@ -64,6 +64,7 @@
   import { useStore } from '@nanostores/vue'
   import { format } from 'date-fns'
   import mapboxgl from 'mapbox-gl'
+  import { MAPBOX_BASEMAP_STYLE } from '@/lib/mapboxConfig'
   import { ref, computed, shallowRef, watch, onMounted, onUnmounted, useTemplateRef } from 'vue'
 
   import { useWeather } from '@/composables/weather'
@@ -227,7 +228,7 @@
     map.value = new mapboxgl.Map({
       accessToken: props.token,
       container: mapEl.value,
-      style: 'mapbox://styles/mapbox/streets-v11',
+      style: MAPBOX_BASEMAP_STYLE,
       center: [121.04, 14.56],
       zoom: 9.5,
       attributionControl: false,

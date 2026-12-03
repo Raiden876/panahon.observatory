@@ -1,6 +1,9 @@
 import { defineConfig, presetWind4, presetIcons, transformerDirectives } from 'unocss'
+import { icons as materialDesignIcons } from '@iconify-json/mdi'
+import { forecastConditionIcons } from './src/lib/forecastConditions'
 
 export default defineConfig({
+  safelist: forecastConditionIcons,
   presets: [
     presetWind4({
       preflights: {
@@ -8,6 +11,7 @@ export default defineConfig({
       },
     }),
     presetIcons({
+      collections: { mdi: () => materialDesignIcons },
       customizations: {
         iconCustomizer(collection, icon, props) {
           if (collection === 'wi' && icon === 'barometer') {

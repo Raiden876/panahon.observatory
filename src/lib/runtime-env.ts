@@ -13,3 +13,9 @@ if (existsSync(envFile)) {
     console.error(`[env] Failed to load ${envFile}`, error)
   }
 }
+
+// Node's loadEnvFile does not expand references as Vite's env loader does.
+// The supplied .env template uses this reference for Better Auth's base URL.
+if (process.env.BETTER_AUTH_URL === '${APP_SITE}' && process.env.APP_SITE) {
+  process.env.BETTER_AUTH_URL = process.env.APP_SITE
+}
