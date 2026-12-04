@@ -35,7 +35,8 @@
         <ForecastDisplayToggle v-if="selectedLayer?.height_contours" v-model="showHeightContours" class="forecast-layer-display-control"
           label="Height contours" :unavailable="!!renderedHeightContours && heightContoursUnavailable" />
         <ForecastDisplayToggle v-if="pressureOverlayAvailable" v-model="showPressureContours" class="forecast-layer-display-control"
-          label="Pressure contours" :unavailable="!!renderedLayer && (!renderedPressureContours || pressureContoursUnavailable)" />
+          label="Pressure contours" title="H and L mark local highs and lows relative to their surroundings. Numbers show central pressure in hPa."
+          :unavailable="!!renderedLayer && (!renderedPressureContours || pressureContoursUnavailable)" />
         <ForecastDisplayToggle v-if="selectedVectorPreference" v-model="vectorVisibility[selectedVectorPreference]" class="forecast-layer-display-control"
           :label="vectorControlLabel[selectedVectorPreference]"
           :unavailable="!!renderedLayer && (!renderedVectors || (renderedVectors.preference === selectedVectorPreference && vectorsUnavailable))" />
